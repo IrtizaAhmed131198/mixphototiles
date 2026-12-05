@@ -133,11 +133,11 @@
                                         <label for="add-homepage-position">Homepage Position</label>
                                         <select class="form-control" name="homepage_position" id="add-homepage-position">
                                             <option value="">Not highlighted</option>
-                                            @foreach ([1, 2, 3] as $position)
+                                            @foreach ([1, 2, 3, 4] as $position)
                                                 <option value="{{ $position }}" @selected(old('homepage_position') == $position)>Position {{ $position }}</option>
                                             @endforeach
                                         </select>
-                                        <small class="text-muted">Highlighted collections appear first on the homepage. Active status and a completed layout are required. Each position can have one collection.</small>
+                                        <small class="text-muted">Only collections assigned to positions 1–4 appear on the homepage. Active status and a completed layout are required. Each position can have one collection.</small>
                                     </div>
                                 </div>
 
@@ -297,11 +297,11 @@
                                         <label for="edit-homepage-position">Homepage Position</label>
                                         <select class="form-control" name="homepage_position" id="edit-homepage-position">
                                             <option value="">Not highlighted</option>
-                                            @foreach ([1, 2, 3] as $position)
+                                            @foreach ([1, 2, 3, 4] as $position)
                                                 <option value="{{ $position }}">Position {{ $position }}</option>
                                             @endforeach
                                         </select>
-                                        <small class="text-muted">Highlighted collections appear first on the homepage. Active status and a completed layout are required. Each position can have one collection.</small>
+                                        <small class="text-muted">Only collections assigned to positions 1–4 appear on the homepage. Active status and a completed layout are required. Each position can have one collection.</small>
                                     </div>
                                 </div>
 

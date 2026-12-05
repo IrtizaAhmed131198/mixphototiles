@@ -14,14 +14,24 @@ class PagesController extends Controller
 {
     public function index()
     {
-        $products = Product::where('type', 'collections')
+        $hasAssignedPositions = Product::where('type', 'collections')
+            ->whereBetween('homepage_position', [1, 4])
+            ->exists();
+
+        $productsQuery = Product::where('type', 'collections')
             ->where('status', 1)
             ->where('coordinates', '!=', null)
-            ->whereNotIn('coordinates', ['', '[]', 'null'])
-            ->orderByRaw('CASE WHEN homepage_position IS NULL THEN 1 ELSE 0 END')
-            ->orderBy('homepage_position')
-            ->orderBy('id')
-            ->get();
+            ->whereNotIn('coordinates', ['', '[]', 'null']);
+
+        if ($hasAssignedPositions) {
+            $productsQuery->whereBetween('homepage_position', [1, 4])
+                ->orderBy('homepage_position')
+                ->orderBy('id');
+        } else {
+            $productsQuery->orderByDesc('id');
+        }
+
+        $products = $productsQuery->limit(4)->get();
 
         $featuredTestimonial = Testimonial::where('status', 1)
             ->where('is_featured', 1)

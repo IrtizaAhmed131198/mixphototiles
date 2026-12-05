@@ -32,7 +32,7 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'slug' => 'required|string',
             'collection_category' => 'required|in:frames,tiles',
-            'homepage_position' => ['nullable', 'integer', 'between:1,3', Rule::unique('products', 'homepage_position')],
+            'homepage_position' => ['nullable', 'integer', 'between:1,4', Rule::unique('products', 'homepage_position')],
             'price' => 'required|numeric',
             'indian_price' => 'nullable|numeric|min:0',
             'frame_note' => 'nullable|string|max:255',
@@ -44,7 +44,7 @@ class ProductController extends Controller
             'status' => 'required|boolean',
         ], [
             'homepage_position.unique' => 'This homepage position is already assigned. Set that collection to Not highlighted before using this position.',
-            'homepage_position.between' => 'Choose homepage position 1, 2 or 3.',
+            'homepage_position.between' => 'Choose homepage position 1, 2, 3 or 4.',
         ]);
 
         // Ensure unique slug
@@ -186,7 +186,7 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255',
             'collection_category' => 'required|in:frames,tiles',
-            'homepage_position' => ['nullable', 'integer', 'between:1,3', Rule::unique('products', 'homepage_position')->ignore((int) $id)],
+            'homepage_position' => ['nullable', 'integer', 'between:1,4', Rule::unique('products', 'homepage_position')->ignore((int) $id)],
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'indian_price' => 'nullable|numeric|min:0',
@@ -199,7 +199,7 @@ class ProductController extends Controller
             'coordinates_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
         ], [
             'homepage_position.unique' => 'This homepage position is already assigned. Set that collection to Not highlighted before using this position.',
-            'homepage_position.between' => 'Choose homepage position 1, 2 or 3.',
+            'homepage_position.between' => 'Choose homepage position 1, 2, 3 or 4.',
         ]);
 
         $product = Product::findOrFail($id);
