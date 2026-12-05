@@ -307,4 +307,49 @@ class CollectionCategoryTest extends TestCase
         $saved = Product::where('type', 'manual_collection')->firstOrFail();
         $this->assertSame($color, json_decode($saved->frame_config, true)['color']);
     }
+
+    public function test_collection_listing_sorts_by_displayed_category_price_after_discount(): void
+    {
+        $higher = $this->product(['slug' => 'higher', 'price' => 700, 'indian_price' => 699, 'discount' => 0]);
+        $lower = $this->product(['slug' => 'lower', 'price' => 2000, 'indian_price' => 698, 'discount' => 0]);
+        $tiles = $this->product(['slug' => 'tiles', 'collection_category' => 'tiles', 'price' => 770, 'indian_price' => 1, 'discount' => 10]);
+        $fallback = $this->product(['slug' => 'fallback', 'price' => 1000, 'indian_price' => null, 'discount' => 0]);
+
+        $this->get('/your-collection')->assertOk()->assertViewHas('products', function ($products) use ($fallback, $tiles, $lower, $higher) {
+            return $products->pluck('id')->all() === [$fallback->id, $tiles->id, $lower->id, $higher->id];
+        });
+    }
+
+    public function test_collection_prices_sort_numerically_with_stable_order_for_rounded_ties(): void
+    {
+        $first = $this->product(['slug' => 'first-tie', 'price' => 2000, 'indian_price' => 699.4, 'discount' => 0]);
+        $second = $this->product(['slug' => 'second-tie', 'price' => 1000, 'indian_price' => 698.6, 'discount' => 0]);
+        $cheapest = $this->product(['slug' => 'cheapest', 'price' => 3000, 'indian_price' => 99, 'discount' => 0]);
+        $this->get('/your-collection')->assertOk()->assertViewHas('products', function ($products) use ($cheapest, $first, $second) {
+            return $products->pluck('id')->all() === [$cheapest->id, $first->id, $second->id];
+        });
+    }
+
+    public function test_load_more_preserves_global_displayed_price_order_across_pages(): void
+    {
+        $expected = [];
+        for ($index = 0; $index < 12; $index++) {
+            $product = $this->product([
+                'name' => 'Sorted item '.$index, 'slug' => 'sorted-'.$index,
+                'price' => 1000 + $index * 100, 'indian_price' => 710 - $index, 'discount' => 0,
+            ]);
+            array_unshift($expected, $product);
+        }
+        $this->product(['slug' => 'inactive', 'status' => 0, 'indian_price' => 1]);
+        $this->product(['slug' => 'no-layout', 'coordinates' => null, 'indian_price' => 1]);
+        $this->product(['slug' => 'manual', 'type' => 'manual_collection', 'indian_price' => 1]);
+
+        $this->get('/your-collection')->assertOk()->assertViewHas('products', function ($products) use ($expected) {
+            return $products->pluck('id')->all() === array_map(fn ($product) => $product->id, array_slice($expected, 0, 10));
+        });
+        $response = $this->getJson('/your-collection/load?page=2', ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertJson(['hasMore' => false]);
+        preg_match_all('/<h3 class="card-title">([^<]+)<\/h3>/', $response->json('html'), $titles);
+        $this->assertSame(array_map(fn ($product) => $product->name, array_slice($expected, 10)), $titles[1]);
+    }
 }

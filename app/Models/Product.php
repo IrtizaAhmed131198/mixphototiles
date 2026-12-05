@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Builder;
 
 class Product extends Model
 {
@@ -13,6 +14,16 @@ class Product extends Model
     public function isTileCollection(): bool
     {
         return $this->collection_category === 'tiles';
+    }
+
+    public function scopeOrderByCollectionPrice(Builder $query): Builder
+    {
+        // Match the category, fallback, discount and rounding used on collection cards.
+        $basePrice = "CASE WHEN products.collection_category = 'tiles' THEN products.price
+            ELSE COALESCE(products.indian_price, ROUND(products.price * 0.60)) END";
+
+        return $query->orderByRaw("ROUND(($basePrice) - (($basePrice) * COALESCE(products.discount, 0) / 100.0)) ASC")
+            ->orderBy('products.id', 'asc');
     }
 
     public function normalizeCollectionConfiguration(array $configuration): array
