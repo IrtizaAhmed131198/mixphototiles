@@ -17,6 +17,10 @@ class PagesController extends Controller
         $products = Product::where('type', 'collections')
             ->where('status', 1)
             ->where('coordinates', '!=', null)
+            ->whereNotIn('coordinates', ['', '[]', 'null'])
+            ->orderByRaw('CASE WHEN homepage_position IS NULL THEN 1 ELSE 0 END')
+            ->orderBy('homepage_position')
+            ->orderBy('id')
             ->get();
 
         $featuredTestimonial = Testimonial::where('status', 1)

@@ -29,8 +29,9 @@ class CollectionCategoryTest extends TestCase
             }
         });
         $this->categoryMigration()->up();
+        $this->homepageMigration()->up();
 
-        foreach (['product_images', 'session_collection', 'collection_images', 'cluster_images', 'custom_color', 'finish', 'led', 'settings'] as $name) {
+        foreach (['product_images', 'session_collection', 'collection_images', 'cluster_images', 'custom_color', 'finish', 'led', 'settings', 'testimonials'] as $name) {
             Schema::create($name, function (Blueprint $table) use ($name) {
                 $table->id();
                 $table->timestamps();
@@ -40,6 +41,7 @@ class CollectionCategoryTest extends TestCase
                     'collection_images' => ['collection_id', 'image', 'original_image'],
                     'settings' => ['name', 'value'],
                     'custom_color' => ['status', 'name', 'price', 'option_img', 'frame_img'],
+                    'testimonials' => ['status', 'is_featured', 'sort_order'],
                     default => ['status'],
                 };
                 foreach ($columns as $column) {
@@ -68,6 +70,11 @@ class CollectionCategoryTest extends TestCase
     private function categoryMigration(): object
     {
         return require database_path('migrations/2026_11_15_000001_add_collection_category_to_products_table.php');
+    }
+
+    private function homepageMigration(): object
+    {
+        return require database_path('migrations/2026_12_05_000001_add_homepage_position_to_products_table.php');
     }
 
     private function product(array $attributes = []): Product
@@ -119,12 +126,13 @@ class CollectionCategoryTest extends TestCase
     {
         $this->post('/frames/store', [
             'name' => 'New tiles', 'slug' => 'new-tiles', 'price' => 1000,
-            'discount' => 0, 'status' => 1, 'collection_category' => 'tiles',
+            'discount' => 0, 'status' => 1, 'collection_category' => 'tiles', 'homepage_position' => 3,
             'main_image' => UploadedFile::fake()->image('main.jpg'),
             'no_coordinates_image' => UploadedFile::fake()->image('room.jpg'),
             'coordinates_image' => UploadedFile::fake()->image('layout.jpg'),
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertTrue(Product::where('slug', 'new-tiles')->firstOrFail()->isTileCollection());
+        $this->assertEquals(3, Product::where('slug', 'new-tiles')->value('homepage_position'));
     }
 
     public function test_cards_use_european_prices_for_tiles_and_indian_prices_for_frames(): void
@@ -351,5 +359,84 @@ class CollectionCategoryTest extends TestCase
             ->assertOk()->assertJson(['hasMore' => false]);
         preg_match_all('/<h3 class="card-title">([^<]+)<\/h3>/', $response->json('html'), $titles);
         $this->assertSame(array_map(fn ($product) => $product->name, array_slice($expected, 10)), $titles[1]);
+    }
+
+    public function test_homepage_highlights_chosen_products_first_and_keeps_remaining_slider_items(): void
+    {
+        $coordinates = '[{"id":1,"x":10,"y":10,"width":20,"height":20}]';
+        $regular = $this->product(['slug' => 'regular', 'coordinates' => $coordinates]);
+        $third = $this->product(['slug' => 'third', 'coordinates' => $coordinates, 'homepage_position' => 3]);
+        $first = $this->product(['slug' => 'first', 'coordinates' => $coordinates, 'homepage_position' => 1]);
+        $second = $this->product(['slug' => 'second', 'coordinates' => $coordinates, 'homepage_position' => 2]);
+        $this->product(['slug' => 'inactive', 'status' => 0, 'coordinates' => $coordinates]);
+        $this->product(['slug' => 'no-layout', 'coordinates' => null]);
+        $this->product(['slug' => 'empty-layout', 'coordinates' => '[]']);
+        $this->product(['slug' => 'manual', 'type' => 'manual_collection', 'coordinates' => $coordinates]);
+
+        $this->get('/')->assertOk()->assertViewHas('products', function ($products) use ($first, $second, $third, $regular) {
+            return $products->pluck('id')->all() === [$first->id, $second->id, $third->id, $regular->id];
+        });
+        // Highlighting must not override the collection page's price ordering.
+        $this->get('/your-collection')->assertOk()->assertViewHas('products', fn ($products) => $products->first()->id === $regular->id);
+    }
+
+    public function test_homepage_ignores_ineligible_highlight_and_falls_back_to_regular_collections(): void
+    {
+        $first = $this->product(['slug' => 'first', 'coordinates' => '[{"id":1}]']);
+        $second = $this->product(['slug' => 'second', 'coordinates' => '[{"id":1}]']);
+        $this->product(['slug' => 'inactive-featured', 'status' => 0, 'homepage_position' => 1]);
+        $this->product(['slug' => 'no-layout-featured', 'coordinates' => null, 'homepage_position' => 2]);
+        $this->get('/')->assertOk()->assertViewHas('products', fn ($products) => $products->pluck('id')->all() === [$first->id, $second->id]);
+    }
+
+    public function test_admin_can_save_reopen_keep_and_clear_homepage_position(): void
+    {
+        $product = $this->product();
+        $payload = ['name' => $product->name, 'slug' => $product->slug, 'price' => 1000,
+            'status' => 1, 'collection_category' => 'frames', 'homepage_position' => 1];
+        foreach ([1, 1, null] as $position) {
+            $this->post('/frames/'.$product->id, array_merge($payload, ['homepage_position' => $position]))
+                ->assertSessionHasNoErrors()->assertRedirect();
+            $this->assertEquals($position, $product->fresh()->homepage_position);
+            $this->getJson('/frames/'.$product->id.'/edit')->assertOk()->assertJson(['homepage_position' => $position]);
+        }
+    }
+
+    public function test_duplicate_or_invalid_homepage_position_is_rejected_before_saving(): void
+    {
+        $owner = $this->product(['slug' => 'owner', 'homepage_position' => 1]);
+        $product = $this->product(['slug' => 'other']);
+        foreach ([1, 0, 4, 1.5] as $position) {
+            $this->postJson('/frames/'.$product->id, [
+                'name' => $product->name, 'slug' => $product->slug, 'price' => 1000,
+                'status' => 1, 'collection_category' => 'frames', 'homepage_position' => $position,
+            ])->assertUnprocessable()->assertJsonValidationErrors('homepage_position');
+            $this->assertNull($product->fresh()->homepage_position);
+        }
+        $this->assertEquals(1, $owner->fresh()->homepage_position);
+    }
+
+    public function test_homepage_migration_preserves_records_and_can_roll_back(): void
+    {
+        $product = $this->product(['homepage_position' => 2]);
+        $this->homepageMigration()->down();
+        $this->assertFalse(Schema::hasColumn('products', 'homepage_position'));
+        $this->assertSame($product->name, $product->fresh()->name);
+        $this->homepageMigration()->up();
+        $this->assertNull($product->fresh()->homepage_position);
+    }
+
+    public function test_collection_admin_renders_homepage_controls_and_visible_validation_error(): void
+    {
+        $admin = (new \App\Models\User())->forceFill(['id' => 1, 'name' => 'Admin', 'role' => 'super_admin']);
+        $this->actingAs($admin)->withSession([
+            'errors' => (new \Illuminate\Support\ViewErrorBag())->put('default', new \Illuminate\Support\MessageBag([
+                'homepage_position' => 'This homepage position is already assigned.',
+            ])),
+        ])->get('/frames')->assertOk()
+            ->assertSee('id="add-homepage-position"', false)
+            ->assertSee('id="edit-homepage-position"', false)
+            ->assertSee('Not highlighted')
+            ->assertSee('This homepage position is already assigned.');
     }
 }

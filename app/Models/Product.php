@@ -9,7 +9,7 @@ class Product extends Model
 {
     protected $table = "products";
 
-    protected $fillable = ['name', 'slug', 'description', 'price', 'indian_price', 'frame_note', 'indian_frame_note', 'discount', 'stock', 'image', 'no_coordinates_image', 'coordinates_image', 'coordinates', 'frame_config', 'status', 'type', 'collection_category'];
+    protected $fillable = ['name', 'slug', 'description', 'price', 'indian_price', 'frame_note', 'indian_frame_note', 'discount', 'stock', 'image', 'no_coordinates_image', 'coordinates_image', 'coordinates', 'frame_config', 'status', 'type', 'collection_category', 'homepage_position'];
 
     public function isTileCollection(): bool
     {

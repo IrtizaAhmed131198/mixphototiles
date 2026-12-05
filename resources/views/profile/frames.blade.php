@@ -33,6 +33,9 @@
                 </div>
                 <div class="col-lg-9">
                     <div class="account-information">
+                        @error('homepage_position')
+                            <div class="alert alert-danger" role="alert">{{ $message }}</div>
+                        @enderror
                         <div class="frames-main">
                             <h1>Collections</h1>
 
@@ -122,6 +125,19 @@
                                         @error('collection_category')
                                             <span class="text-danger">{{ $message }}</span>
                                         @enderror
+                                    </div>
+                                </div>
+
+                                <div class="col-12">
+                                    <div class="form-group">
+                                        <label for="add-homepage-position">Homepage Position</label>
+                                        <select class="form-control" name="homepage_position" id="add-homepage-position">
+                                            <option value="">Not highlighted</option>
+                                            @foreach ([1, 2, 3] as $position)
+                                                <option value="{{ $position }}" @selected(old('homepage_position') == $position)>Position {{ $position }}</option>
+                                            @endforeach
+                                        </select>
+                                        <small class="text-muted">Highlighted collections appear first on the homepage. Active status and a completed layout are required. Each position can have one collection.</small>
                                     </div>
                                 </div>
 
@@ -273,6 +289,19 @@
                                             <option value="tiles">Tiles</option>
                                         </select>
                                         <small class="text-muted">Tiles use European pricing only. Indian price and note apply to Frames.</small>
+                                    </div>
+                                </div>
+
+                                <div class="col-12">
+                                    <div class="form-group">
+                                        <label for="edit-homepage-position">Homepage Position</label>
+                                        <select class="form-control" name="homepage_position" id="edit-homepage-position">
+                                            <option value="">Not highlighted</option>
+                                            @foreach ([1, 2, 3] as $position)
+                                                <option value="{{ $position }}">Position {{ $position }}</option>
+                                            @endforeach
+                                        </select>
+                                        <small class="text-muted">Highlighted collections appear first on the homepage. Active status and a completed layout are required. Each position can have one collection.</small>
                                     </div>
                                 </div>
 
@@ -460,6 +489,7 @@
                 $('#framesModalLabel').text('Edit Collection');
                 $('#product_id').val(data.id);
                 $('#edit-collection-category').val(data.collection_category ?? 'frames');
+                $('#edit-homepage-position').val(data.homepage_position ?? '');
                 $('[name="name"]').val(data.name);
                 $('[name="slug"]').val(data.slug);
                 $('[name="description"]').text(data.description);

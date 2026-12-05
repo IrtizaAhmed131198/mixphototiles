@@ -8,6 +8,7 @@ use App\Models\ProductImage;
 use Yajra\DataTables\Facades\DataTables;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
@@ -31,6 +32,7 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'slug' => 'required|string',
             'collection_category' => 'required|in:frames,tiles',
+            'homepage_position' => ['nullable', 'integer', 'between:1,3', Rule::unique('products', 'homepage_position')],
             'price' => 'required|numeric',
             'indian_price' => 'nullable|numeric|min:0',
             'frame_note' => 'nullable|string|max:255',
@@ -40,6 +42,9 @@ class ProductController extends Controller
             'no_coordinates_image' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
             'coordinates_image' => 'required|image|mimes:jpeg,png,jpg,webp|max:2048',
             'status' => 'required|boolean',
+        ], [
+            'homepage_position.unique' => 'This homepage position is already assigned. Set that collection to Not highlighted before using this position.',
+            'homepage_position.between' => 'Choose homepage position 1, 2 or 3.',
         ]);
 
         // Ensure unique slug
@@ -102,6 +107,7 @@ class ProductController extends Controller
             'status' => $request->status,
             'type' => 'collections',
             'collection_category' => $request->collection_category,
+            'homepage_position' => $request->input('homepage_position'),
         ]);
 
         return redirect()->back()->with('success', 'Product created successfully!');
@@ -159,6 +165,7 @@ class ProductController extends Controller
             'frame_note' => $product->frame_note,
             'indian_frame_note' => $product->indian_frame_note,
             'collection_category' => $product->collection_category ?? 'frames',
+            'homepage_position' => $product->homepage_position,
             'discount' => $product->discount,
             'status' => $product->status,
             'main_image' => asset($product->image),
@@ -179,6 +186,7 @@ class ProductController extends Controller
             'name' => 'required|string|max:255',
             'slug' => 'required|string|max:255',
             'collection_category' => 'required|in:frames,tiles',
+            'homepage_position' => ['nullable', 'integer', 'between:1,3', Rule::unique('products', 'homepage_position')->ignore((int) $id)],
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'indian_price' => 'nullable|numeric|min:0',
@@ -189,6 +197,9 @@ class ProductController extends Controller
             'main_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'no_coordinates_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
             'coordinates_image' => 'nullable|image|mimes:jpeg,png,jpg,webp|max:2048',
+        ], [
+            'homepage_position.unique' => 'This homepage position is already assigned. Set that collection to Not highlighted before using this position.',
+            'homepage_position.between' => 'Choose homepage position 1, 2 or 3.',
         ]);
 
         $product = Product::findOrFail($id);
@@ -208,6 +219,9 @@ class ProductController extends Controller
         $product->slug = $slug;
         $product->description = $request->description;
         $product->collection_category = $request->collection_category;
+        if ($request->has('homepage_position')) {
+            $product->homepage_position = $request->input('homepage_position');
+        }
         $product->price = $request->price;
         $product->indian_price = $request->indian_price;
         $product->frame_note = $request->frame_note;
