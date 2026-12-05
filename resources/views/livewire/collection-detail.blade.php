@@ -7,6 +7,7 @@
     // Collection / product name
     $collectionName = $product->name ?? Str::headline($product->slug ?? 'Photo Frame Collection');
     $isTileCollection = $product->isTileCollection();
+    $initialFrame = $product->normalizeCollectionConfiguration([])['frame'];
 @endphp
 
 @section(
@@ -215,7 +216,7 @@
                                         @if ($collectionImages != null)
                                             @php
                                                 $colorClass = $config->color->class ?? 'black-frame';
-                                                $frameClass = $config->frame->class ?? '';
+                                                $frameClass = $config->frame->class ?? $initialFrame['class'];
                                             @endphp
                                              @foreach ($clusters as $key => $cluster)
                                                 <div class="clusterFrameWrp {{ $colorClass }} {{ $frameClass }}"
@@ -251,7 +252,7 @@
                                         @else
                                             <!-- dynamic frames -->
                                             @foreach ($clusters as $key => $cluster)
-                                                <div class="clusterFrameWrp black-frame"
+                                                <div class="clusterFrameWrp black-frame {{ $initialFrame['class'] }}"
                                                     id="cluster-block-{{ $cluster->id }}"
                                                     style="position: absolute;
                                                     top: {{ $cluster->y }}%;
@@ -626,7 +627,7 @@
                                             aria-expanded="false" aria-controls="flush-collapse3">
 
                                             <span class="customTilename">Frame</span>
-                                            <span class="text-body-tertiary">(3)</span>
+                                            <span class="text-body-tertiary">({{ $isTileCollection ? 1 : 2 }})</span>
 
 
                                         </button>
@@ -638,6 +639,7 @@
                                             <ul class="designToolPropertiesLists CustomizeOption select-frame">
                                                 <!-- Dropdown menu links -->
 
+                                                @unless ($isTileCollection)
                                                 <li type="button" class="parentProperties frame-change active"
                                                     data-name="border" data-class="classic-image-width">
                                                     <figure class="PropertiesleftChild">
@@ -662,7 +664,8 @@
                                                     </div>
                                                 </li>
 
-                                                <li type="button" class="parentProperties frame-change"
+                                                @else
+                                                <li type="button" class="parentProperties frame-change active"
                                                     data-name="frameless" data-class="frameless-image-width">
                                                     <figure class="PropertiesleftChild">
                                                         <img alt="drawer" width="72" height="72"
@@ -673,6 +676,7 @@
                                                         <p class="propertyName">Frameless</p>
                                                     </div>
                                                 </li>
+                                                @endunless
 
                                             </ul>
 
@@ -1076,7 +1080,7 @@
         });
 
         document.addEventListener("DOMContentLoaded", function() {
-            let config = @json($config);
+            let config = @json($config ?? ['frame' => $initialFrame]);
 
             // Check if config is empty or null before proceeding
             if (!config || Object.keys(config).length === 0) {
@@ -1817,8 +1821,8 @@
 
                 // Update all clusters with the new frame class
                 document.querySelectorAll('.clusterFrameWrp').forEach(cluster => {
-                    cluster.classList.remove('bold-image-width',
-                    'box-shadow-dark'); // Remove all possible classes
+                    cluster.classList.remove('classic-image-width', 'bold-image-width',
+                    'frameless-image-width', 'box-shadow-dark');
                     cluster.classList.add(newFrameClass);
                 });
 
@@ -2092,7 +2096,7 @@
                     formData.append("slug", "{{ $product->slug }}");
                     formData.append("colImageArr", JSON.stringify(colImageArr));
                     formData.append("colImageOrignalArr", JSON.stringify(colImageOrignalArr));
-                    if (isTileCollection) updateSelectedConfig();
+                    updateSelectedConfig();
                     formData.append("configuration", JSON.stringify(selectedConfig));
 
                     // Send AJAX request to save image and add to cart
@@ -2215,7 +2219,7 @@
                     formData.append("exist_image", "{{ $image_name }}");
                     formData.append("colImageArr", JSON.stringify(colImageArr));
                     formData.append("colImageOrignalArr", JSON.stringify(colImageOrignalArr));
-                    if (isTileCollection) updateSelectedConfig();
+                    updateSelectedConfig();
                     formData.append("configuration", JSON.stringify(selectedConfig));
                     formData.append("temp_id", temp_id);
 

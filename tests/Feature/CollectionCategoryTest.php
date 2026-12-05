@@ -140,6 +140,10 @@ class CollectionCategoryTest extends TestCase
             ->assertDontSee('id="col-btn-european"', false)
             ->assertSee('const isTileCollection = true;', false)
             ->assertSee('data-base="900"', false)
+            ->assertSee('data-name="frameless" data-class="frameless-image-width"', false)
+            ->assertDontSee('data-name="border"', false)
+            ->assertDontSee('data-name="noborder"', false)
+            ->assertSee('class="text-body-tertiary">(1)</span>', false)
             ->assertSee('European note')
             ->assertDontSee('Indian note');
     }
@@ -152,6 +156,10 @@ class CollectionCategoryTest extends TestCase
             ->assertSee('id="col-btn-indian"', false)
             ->assertSee('id="col-btn-european"', false)
             ->assertSee('data-base="540"', false)
+            ->assertSee('data-name="border" data-class="classic-image-width"', false)
+            ->assertSee('data-name="noborder" data-class="bold-image-width"', false)
+            ->assertDontSee('data-name="frameless"', false)
+            ->assertSee('class="text-body-tertiary">(2)</span>', false)
             ->assertSee('Indian note');
     }
 
@@ -161,7 +169,11 @@ class CollectionCategoryTest extends TestCase
         $this->post('/add-to-cart-collection', [
             'product_id' => $product->id, 'slug' => $product->slug, 'name' => $product->name,
             'price' => 900, 'image' => UploadedFile::fake()->create('preview.png', 1, 'image/png'),
-            'configuration' => json_encode(['frame_type' => ['type' => 'indian', 'name' => 'Indian Frames'], 'color' => ['name' => 'Black']]),
+            'configuration' => json_encode([
+                'frame_type' => ['type' => 'indian', 'name' => 'Indian Frames'],
+                'color' => ['name' => 'Black'],
+                'frame' => ['name' => 'border', 'class' => 'classic-image-width'],
+            ]),
             'colImageArr' => '[]', 'colImageOrignalArr' => '[]',
         ])->assertOk()->assertJson(['success' => true]);
 
@@ -170,13 +182,68 @@ class CollectionCategoryTest extends TestCase
         $configuration = json_decode($saved->frame_config, true);
         $this->assertSame('european', $configuration['frame_type']['type']);
         $this->assertSame('Black', $configuration['color']['name']);
+        $this->assertSame(['name' => 'frameless', 'class' => 'frameless-image-width'], $configuration['frame']);
         $storedConfiguration = json_decode(DB::table('session_collection')->value('configuration'), true);
         $this->assertSame('european', $storedConfiguration['frame_type']['type']);
+        $this->assertSame($configuration['frame'], $storedConfiguration['frame']);
 
         $imageName = basename(DB::table('session_collection')->value('image_name'));
         $this->get('/collection/'.$saved->slug.'?image_name='.$imageName)
             ->assertOk()
             ->assertDontSee('id="col-btn-indian"', false)
             ->assertViewHas('config', fn ($config) => $config->frame_type->type === 'european');
+    }
+
+    public function test_frame_cart_replaces_frameless_and_preserves_allowed_styles(): void
+    {
+        $product = $this->product();
+        foreach (['frameless' => 'border', 'noborder' => 'noborder', 'border' => 'border'] as $submitted => $expected) {
+            $this->post('/add-to-cart-collection', [
+                'product_id' => $product->id, 'slug' => $product->slug, 'price' => 540,
+                'image' => UploadedFile::fake()->create('preview.png', 1, 'image/png'),
+                'configuration' => json_encode([
+                    'frame_type' => ['type' => 'indian', 'name' => 'Indian Frames'],
+                    'frame' => ['name' => $submitted, 'class' => 'frameless-image-width'],
+                ]),
+                'colImageArr' => '[]', 'colImageOrignalArr' => '[]',
+            ])->assertOk()->assertJson(['success' => true]);
+
+            $saved = Product::where('type', 'manual_collection')->latest('id')->firstOrFail();
+            $configuration = json_decode($saved->frame_config, true);
+            $this->assertSame($expected, $configuration['frame']['name']);
+            $this->assertSame($expected === 'noborder' ? 'bold-image-width' : 'classic-image-width', $configuration['frame']['class']);
+            $this->assertSame('indian', $configuration['frame_type']['type']);
+            $stored = json_decode(DB::table('session_collection')->where('product_id', $saved->id)->value('configuration'), true);
+            $this->assertSame($configuration['frame'], $stored['frame']);
+        }
+    }
+
+    public function test_legacy_saved_styles_are_corrected_on_detail_without_rewriting_stored_data(): void
+    {
+        foreach (['frames' => ['frameless', 'border'], 'tiles' => ['noborder', 'frameless']] as $category => [$oldStyle, $expected]) {
+            $product = $this->product(['slug' => $category, 'collection_category' => $category]);
+            $original = json_encode(['frame' => ['name' => $oldStyle, 'class' => 'frameless-image-width']]);
+            DB::table('session_collection')->insert([
+                'product_id' => $product->id, 'image_name' => 'uploads/cart_images/legacy.png',
+                'configuration' => $original, 'price' => 900,
+            ]);
+
+            $this->get('/collection/'.$product->slug.'?image_name=legacy.png')
+                ->assertOk()
+                ->assertViewHas('config', fn ($config) => $config->frame->name === $expected);
+            $this->assertSame($original, DB::table('session_collection')->where('product_id', $product->id)->value('configuration'));
+        }
+    }
+
+    public function test_new_tile_preview_starts_frameless_without_a_style_click(): void
+    {
+        $product = $this->product([
+            'collection_category' => 'tiles',
+            'coordinates' => json_encode([['id' => 1, 'x' => 10, 'y' => 10, 'width' => 20, 'height' => 20]]),
+        ]);
+        $this->get('/collection/'.$product->slug)
+            ->assertOk()
+            ->assertSee('class="clusterFrameWrp black-frame frameless-image-width"', false)
+            ->assertSee('"frame":{"name":"frameless","class":"frameless-image-width"}', false);
     }
 }

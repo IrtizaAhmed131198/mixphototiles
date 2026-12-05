@@ -24,6 +24,18 @@ class Product extends Model
             ];
         }
 
+        $frameName = $this->isTileCollection()
+            ? 'frameless'
+            : (($configuration['frame']['name'] ?? '') === 'noborder' ? 'noborder' : 'border');
+        $configuration['frame'] = [
+            'name' => $frameName,
+            'class' => match ($frameName) {
+                'frameless' => 'frameless-image-width',
+                'noborder' => 'bold-image-width',
+                default => 'classic-image-width',
+            },
+        ];
+
         return $configuration;
     }
 

@@ -609,7 +609,7 @@ class MainController extends Controller
 
         // Build product name with customization details
         $config = json_decode($request->input('configuration'), true);
-        if ($exist_prod && $exist_prod->isTileCollection()) {
+        if ($exist_prod) {
             $config = $exist_prod->normalizeCollectionConfiguration($config ?: []);
             $request->merge(['configuration' => json_encode($config)]);
         }
