@@ -339,9 +339,11 @@
                                             data-val="{{ $initialBasePrice }}">₹{{ number_format($initialBasePrice, 0) }}</span>
                                     @endif
                                 </h5>
-                                <p class="discount">
-                                    {{ $product->discount }}% OFF
-                                </p>
+                                @if($product->discount > 0)
+                                    <p class="discount">
+                                        {{ $product->discount }}% OFF
+                                    </p>
+                                @endif
                                 @php
                                     $initialNote = $isTileCollection
                                         ? $product->frame_note
