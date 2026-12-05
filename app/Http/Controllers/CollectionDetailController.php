@@ -51,6 +51,8 @@ class CollectionDetailController extends Controller
             $price = $data->price;
             $collectionImages = CollectionImages::where('collection_id', $data->id)->get();
             $temp_id = $data->product_id;
+        } else {
+            $config = json_decode(json_encode($product->normalizeCollectionConfiguration([])));
         }
 
         $custom_color = CustomColor::where('status', 1)->get();

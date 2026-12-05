@@ -7,7 +7,8 @@
     // Collection / product name
     $collectionName = $product->name ?? Str::headline($product->slug ?? 'Photo Frame Collection');
     $isTileCollection = $product->isTileCollection();
-    $initialFrame = $product->normalizeCollectionConfiguration([])['frame'];
+    $initialFrame = $config ? (array) $config->frame : $product->normalizeCollectionConfiguration([])['frame'];
+    $defaultFrameType = $isTileCollection ? 'european' : ($config->frame_type->type ?? 'indian');
 @endphp
 
 @section(
@@ -328,9 +329,9 @@
                                         $indianDiscountAmount = ($indianBase * $product->discount) / 100;
                                         $indianFinalPrice = $indianBase - $indianDiscountAmount;
 
-                                        $defaultColType = $isTileCollection ? 'european' : 'indian';
+                                        $defaultColType = $defaultFrameType;
                                         $defaultFrameType = $isTileCollection ? 'european' : ($defaultFrameType ?? 'indian');
-                                        $initialBasePrice = $isTileCollection ? $europeanFinalPrice : $indianFinalPrice;
+                                        $initialBasePrice = $defaultFrameType === 'european' ? $europeanFinalPrice : $indianFinalPrice;
                                     @endphp
                                     @if ($total_price != null)
                                         <span class="currency" data-base="{{ $total_price }}"
@@ -346,7 +347,7 @@
                                     </p>
                                 @endif
                                 @php
-                                    $initialNote = $isTileCollection
+                                    $initialNote = $defaultFrameType === 'european'
                                         ? $product->frame_note
                                         : (!empty($product->indian_frame_note) ? $product->indian_frame_note : ($product->frame_note ?? 'Standard Indian wall sizes'));
                                 @endphp
@@ -364,10 +365,10 @@
                             <div class="d-flex align-items-center justify-content-between mb-2 pb-1 border-bottom" style="border-color: #f7eaf0 !important;">
                                 <span class="fw-bold fs-14 text-dark d-flex align-items-center" id="col-feature-card-title">
                                     <span style="display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #eb2371; margin-right: 8px;" id="col-feature-card-dot"></span>
-                                    <span id="col-feature-card-heading" style="font-weight: 700; color: #1a1a1a;">{{ $isTileCollection ? 'European Style Frames' : 'Indian Standard Frames' }}</span>
+                                    <span id="col-feature-card-heading" style="font-weight: 700; color: #1a1a1a;">{{ $defaultFrameType === 'european' ? 'European Style Frames' : 'Indian Standard Frames' }}</span>
                                 </span>
                             </div>
-                            <div id="col-feature-indian-content" @if ($isTileCollection) style="display: none;" @endif>
+                            <div id="col-feature-indian-content" @if ($defaultFrameType === 'european') style="display: none;" @endif>
                                 <ul class="list-unstyled mb-0 fs-13 text-secondary ps-0">
                                     <li class="mb-1 d-flex align-items-start">
                                         <span style="color: #eb2371; font-weight: 800; margin-right: 8px;">✓</span>
@@ -383,7 +384,7 @@
                                     </li>
                                 </ul>
                             </div>
-                            <div id="col-feature-european-content" @unless ($isTileCollection) style="display: none;" @endunless>
+                            <div id="col-feature-european-content" @unless ($defaultFrameType === 'european') style="display: none;" @endunless>
                                 <ul class="list-unstyled mb-0 fs-13 text-secondary ps-0">
                                     <li class="mb-1 d-flex align-items-start">
                                         <span style="color: #eb2371; font-weight: 800; margin-right: 8px;">✓</span>
@@ -417,7 +418,7 @@
                                             <span class="customTilename">Frame Type</span>
                                             <span class="badge ms-2" id="collection-frame-type-badge"
                                                   style="background: #fdf2f6; color: #eb2371; border: 1px solid #f8c3d9; font-weight: 700; font-size: 11px; border-radius: 12px; padding: 3px 10px;">
-                                                Indian Frames
+                                                {{ $defaultFrameType === 'european' ? 'European Style' : 'Indian Frames' }}
                                             </span>
                                         </button>
                                     </h2>
@@ -567,7 +568,7 @@
                                             aria-expanded="false" aria-controls="flush-collapse2">
 
                                             <span class="customTilename">Color</span>
-                                            <span class="text-body-tertiary">({{ count($custom_color ?? 0) }})</span>
+                                            <span class="text-body-tertiary" id="collection-color-count">({{ $defaultFrameType === 'indian' ? $custom_color->filter(fn ($color) => strtolower(trim($color->name)) === 'black')->count() : ($isTileCollection ? min(1, $custom_color->count()) : $custom_color->count()) }})</span>
 
 
                                         </button>
@@ -581,6 +582,8 @@
 
                                                 @foreach ($custom_color as $key => $val)
                                                     @php
+                                                        $colorVisible = $defaultFrameType === 'indian' ? strtolower(trim($val->name)) === 'black' : (!$isTileCollection || $key === 0);
+                                                        $colorActive = isset($config->color->name) ? $config->color->name === $val->name : $colorVisible && ($defaultFrameType === 'indian' || $key === 0);
                                                         $cssClassName = strtolower(str_replace(' ', '-', $val->name));
                                                         $style = '<style>';
                                                         $style .=
@@ -601,7 +604,8 @@
                                                     @endphp
                                                     {!! $style !!}
                                                     <li type="button"
-                                                        class="parentProperties frame-change {{ $key == 0 ? 'active' : '' }}"
+                                                        class="parentProperties frame-change {{ $colorActive ? 'active' : '' }}"
+                                                        style="display: {{ $colorVisible ? 'flex' : 'none' }};"
                                                         data-price="{{ $val->price }}"
                                                         data-color="{{ $val->name }}"
                                                         data-class="{{ $cssClassName }}-frame">
@@ -1124,17 +1128,6 @@
                     });
                 }
 
-                // NEW: Hide colors except the first if frameless is selected
-                const colorItems = document.querySelectorAll('.select-color .parentProperties.frame-change');
-                if (config.frame.name === "frameless") {
-                    colorItems.forEach((li, index) => {
-                        li.style.display = index === 0 ? 'flex' : 'none';
-                    });
-                } else {
-                    colorItems.forEach(li => {
-                        li.style.display = 'flex'; // or '' if you're relying on CSS
-                    });
-                }
             }
 
             if (config.finish) {
@@ -1153,11 +1146,34 @@
                     }
                 }
             }
+            filterCollectionColors();
+            updateSelectedConfig();
         });
 
 
         const isTileCollection = @json($isTileCollection);
         let selectedConfig = {};
+
+        function filterCollectionColors() {
+            const type = document.querySelector('.select-frame-type .parentProperties.active')?.getAttribute('data-type')
+                || (isTileCollection ? 'european' : 'indian');
+            const colors = Array.from(document.querySelectorAll('.select-color .parentProperties.frame-change'));
+            const visible = colors.filter((color, index) => {
+                const allowed = type === 'indian'
+                    ? color.getAttribute('data-color').trim().toLowerCase() === 'black'
+                    : !isTileCollection || index === 0;
+                color.style.display = allowed ? 'flex' : 'none';
+                if (!allowed) color.classList.remove('active');
+                return allowed;
+            });
+            const selected = visible.find(color => color.classList.contains('active')) || visible[0];
+            colors.forEach(color => color.classList.toggle('active', color === selected));
+            document.querySelectorAll('.clusterFrameWrp').forEach(cluster => {
+                colors.forEach(color => cluster.classList.remove(color.getAttribute('data-class')));
+                if (selected) cluster.classList.add(selected.getAttribute('data-class'));
+            });
+            document.getElementById('collection-color-count').textContent = `(${visible.length})`;
+        }
 
         function updateSelectedConfig() {
 
@@ -1780,6 +1796,7 @@
                     }
                 }
 
+                filterCollectionColors();
                 updatePrice();
                 updateSelectedConfig();
             });
@@ -1826,25 +1843,15 @@
                     cluster.classList.add(newFrameClass);
                 });
 
-                // NEW: Hide colors except the first if frameless is selected
-                const colorItems = document.querySelectorAll(
-                '.select-color .parentProperties.frame-change');
-                if (name === "frameless") {
-                    colorItems.forEach((li, index) => {
-                        li.style.display = index === 0 ? 'flex' : 'none';
-                    });
-                } else {
-                    colorItems.forEach(li => {
-                        li.style.display = 'flex'; // or '' if you're relying on CSS
-                    });
-                }
-
+                filterCollectionColors();
+                updatePrice();
                 updateSelectedConfig();
             });
         });
 
         document.querySelectorAll('.select-color .parentProperties.frame-change').forEach(item => {
             item.addEventListener('click', function() {
+                if (this.style.display === 'none') return;
                 // Remove active class from all color options
                 document.querySelectorAll('.select-color .parentProperties.frame-change').forEach(li => li
                     .classList.remove('active'));

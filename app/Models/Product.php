@@ -24,6 +24,21 @@ class Product extends Model
             ];
         }
 
+        $frameType = $configuration['frame_type']['type'] ?? ($configuration['frame_type'] ?? 'indian');
+        $frameType = $frameType === 'european' ? 'european' : 'indian';
+        $configuration['frame_type'] = [
+            'type' => $frameType,
+            'name' => $frameType === 'indian' ? 'Indian Standard Frames' : 'European Style Frames',
+        ];
+        if ($frameType === 'indian') {
+            $black = indianFrameColor();
+            $configuration['color'] = [
+                'name' => $black['color_name'],
+                'class' => 'black-frame',
+                'price' => $black['color_price'],
+            ];
+        }
+
         $frameName = $this->isTileCollection()
             ? 'frameless'
             : (($configuration['frame']['name'] ?? '') === 'noborder' ? 'noborder' : 'border');

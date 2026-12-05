@@ -39,12 +39,19 @@ class CollectionCategoryTest extends TestCase
                     'session_collection' => ['product_id', 'session_id', 'image_name', 'configuration', 'price'],
                     'collection_images' => ['collection_id', 'image', 'original_image'],
                     'settings' => ['name', 'value'],
+                    'custom_color' => ['status', 'name', 'price', 'option_img', 'frame_img'],
                     default => ['status'],
                 };
                 foreach ($columns as $column) {
                     $table->text($column)->nullable();
                 }
             });
+        }
+        foreach (['White', 'Black', 'Oak'] as $color) {
+            DB::table('custom_color')->insert([
+                'status' => 1, 'name' => $color, 'price' => 0,
+                'option_img' => 'color.png', 'frame_img' => 'frame.png',
+            ]);
         }
         $this->uploadDirectory = storage_path('framework/testing/collection-category-'.bin2hex(random_bytes(6)));
         $this->app->usePublicPath($this->uploadDirectory);
@@ -204,6 +211,7 @@ class CollectionCategoryTest extends TestCase
                 'configuration' => json_encode([
                     'frame_type' => ['type' => 'indian', 'name' => 'Indian Frames'],
                     'frame' => ['name' => $submitted, 'class' => 'frameless-image-width'],
+                    'color' => ['name' => 'Oak', 'class' => 'oak-frame', 'price' => 50],
                 ]),
                 'colImageArr' => '[]', 'colImageOrignalArr' => '[]',
             ])->assertOk()->assertJson(['success' => true]);
@@ -213,8 +221,10 @@ class CollectionCategoryTest extends TestCase
             $this->assertSame($expected, $configuration['frame']['name']);
             $this->assertSame($expected === 'noborder' ? 'bold-image-width' : 'classic-image-width', $configuration['frame']['class']);
             $this->assertSame('indian', $configuration['frame_type']['type']);
+            $this->assertSame(['name' => 'Black', 'class' => 'black-frame', 'price' => 0], $configuration['color']);
             $stored = json_decode(DB::table('session_collection')->where('product_id', $saved->id)->value('configuration'), true);
             $this->assertSame($configuration['frame'], $stored['frame']);
+            $this->assertSame($configuration['color'], $stored['color']);
         }
     }
 
@@ -245,5 +255,56 @@ class CollectionCategoryTest extends TestCase
             ->assertOk()
             ->assertSee('class="clusterFrameWrp black-frame frameless-image-width"', false)
             ->assertSee('"frame":{"name":"frameless","class":"frameless-image-width"}', false);
+    }
+
+    public function test_indian_detail_renders_only_black_visible_and_selected_even_when_white_is_first(): void
+    {
+        $product = $this->product();
+        $response = $this->get('/collection/'.$product->slug)->assertOk()
+            ->assertViewHas('config', fn ($config) => $config->color->name === 'Black')
+            ->assertSee('id="collection-color-count">(1)', false);
+        preg_match_all('/<li\b[^>]*data-color="([^"]+)"[^>]*>/', $response->getContent(), $options, PREG_SET_ORDER);
+        $this->assertCount(3, $options);
+        foreach ($options as [$html, $name]) {
+            $this->assertStringContainsString($name === 'Black' ? 'display: flex;' : 'display: none;', $html);
+            $this->assertSame($name === 'Black', str_contains($html, 'frame-change active'));
+        }
+    }
+
+    public function test_saved_indian_white_is_corrected_but_european_white_is_preserved(): void
+    {
+        foreach (['indian' => 'Black', 'european' => 'White'] as $type => $expected) {
+            $product = $this->product(['slug' => $type]);
+            DB::table('session_collection')->insert([
+                'product_id' => $product->id, 'image_name' => 'uploads/cart_images/color.png', 'price' => 900,
+                'configuration' => json_encode([
+                    'frame_type' => ['type' => $type],
+                    'color' => ['name' => 'White', 'class' => 'white-frame', 'price' => 0],
+                ]),
+            ]);
+            $response = $this->get('/collection/'.$product->slug.'?image_name=color.png')->assertOk()
+                ->assertViewHas('config', fn ($config) => $config->color->name === $expected);
+            if ($type === 'european') {
+                $response->assertSee('id="collection-color-count">(3)', false);
+                preg_match_all('/<li\b[^>]*data-color="([^"]+)"[^>]*>/', $response->getContent(), $options, PREG_SET_ORDER);
+                foreach ($options as [$html]) {
+                    $this->assertStringContainsString('display: flex;', $html);
+                }
+            }
+        }
+    }
+
+    public function test_european_cart_preserves_oak_color(): void
+    {
+        $product = $this->product();
+        $color = ['name' => 'Oak', 'class' => 'oak-frame', 'price' => 0];
+        $this->post('/add-to-cart-collection', [
+            'product_id' => $product->id, 'slug' => $product->slug, 'price' => 900,
+            'image' => UploadedFile::fake()->create('preview.png', 1, 'image/png'),
+            'configuration' => json_encode(['frame_type' => ['type' => 'european'], 'color' => $color]),
+            'colImageArr' => '[]', 'colImageOrignalArr' => '[]',
+        ])->assertOk()->assertJson(['success' => true]);
+        $saved = Product::where('type', 'manual_collection')->firstOrFail();
+        $this->assertSame($color, json_decode($saved->frame_config, true)['color']);
     }
 }
