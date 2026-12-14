@@ -732,14 +732,15 @@
                         </div>
 
                         <div class="grid-2">
-                            <span class="caption-crop">If needed, use the Crop button to adjust your pictures</span>
+                            <span class="caption-crop">Click on the photo or use the Crop button to adjust your picture</span>
                             <div class="box frame-box">
                                 <div class="frame-main-wrap classic-card-design box-shadow-black frame-main-wrap-main"
                                     id="frameWrap">
                                     <div class="frameborder inherit-design" id="frameWrapChild">
                                         <div class="frameinner child-inherit-design">
                                             <!-- Placeholder for uploaded image -->
-                                            <img alt="Frame" class="img-fluid" id="uploaded-image" src="">
+                                            <img alt="Frame" class="img-fluid" id="uploaded-image" src=""
+                                                style="cursor: pointer;" title="Click to adjust your picture">
                                         </div>
                                     </div>
                                 </div>

@@ -1392,6 +1392,12 @@ $(document).ready(function () {
         });
     }
 
+    $(document).on("click", "#uploaded-image", function () {
+        if (this.getAttribute("src")) {
+            $("#openCropModal").trigger("click");
+        }
+    });
+
     $("#openCropModal").on("click", function () {
         const rawSrc = getActiveOriginalImageSrc();
         if (!rawSrc) return;
