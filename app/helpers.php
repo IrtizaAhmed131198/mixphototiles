@@ -14,17 +14,13 @@ function quantityShippingCharge(int $quantity): float
 
 function framePricingCatalog(): array
 {
-    $floors = [
-        'indian' => max(0, (float) get_setting('indian_floor_price', 295)),
-        'european' => max(0, (float) get_setting('floor_price', 489)),
-    ];
     $catalog = [];
     foreach (\App\Models\Sizes::where('status', 1)->get() as $size) {
         preg_match_all('/\d+(?:\.\d+)?/', (string) $size->label, $dimensions);
         $type = $size->frame_type ?: 'european';
         $catalog[$type][implode('x', $dimensions[0])] = [
             (float) $size->price,
-            $floors[$type === 'indian' ? 'indian' : 'european'],
+            max(0, (float) ($size->minimum_floor_price ?? $size->price)),
         ];
     }
     return $catalog;
@@ -88,16 +84,23 @@ function frameQuantityPricing(array $entries): array
     foreach ($entries as $key => $entry) {
         $config = $entry['config'] ?? [];
         if (is_string($config)) $config = json_decode($config, true) ?: [];
+        // Tile products have their own floor for the whole product/set, not a frame-size floor.
+        $tileProduct = isset($entry['product']) && $entry['product']->isTileCollection()
+            ? $entry['product'] : null;
         $type = $config['frame_type']['type'] ?? ($config['frame_type'] ?? '');
         preg_match_all('/\d+(?:\.\d+)?/', $config['size']['frameSizeText'] ?? '', $dimensions);
-        if ($type && $dimensions[0]) $catalogEntries ??= framePricingCatalog();
-        $catalog = $catalogEntries[$type][implode('x', $dimensions[0])] ?? null;
-        if ($type && $dimensions[0] && (!$catalog || $catalog[0] <= 0)) {
+        if (!$tileProduct && $type && $dimensions[0]) $catalogEntries ??= framePricingCatalog();
+        $catalog = !$tileProduct ? ($catalogEntries[$type][implode('x', $dimensions[0])] ?? null) : null;
+        if (!$tileProduct && $type && $dimensions[0] && (!$catalog || $catalog[0] <= 0)) {
             throw \Illuminate\Validation\ValidationException::withMessages(['size' => 'The selected frame size is unavailable. Please choose an active size with a price.']);
         }
         $addons = (float) ($config['finish']['finish_price'] ?? 0) + (float) ($config['led']['price'] ?? 0);
         $retail = $catalog ? $catalog[0] + $addons : (float) ($entry['fallback'] ?? 0);
         $floor = $catalog ? $catalog[1] + $addons : $retail;
+        if ($tileProduct) {
+            $retail = (float) $tileProduct->price;
+            $floor = max(0, (float) ($tileProduct->minimum_floor_price ?? $retail));
+        }
         // A floor limits discounts; it must never raise a price above retail.
         $price = round($quantity <= 1 ? $retail : min($retail, max($retail * (1 - $discount), $floor)), 2);
         $prices[$key] = $price;
@@ -107,7 +110,7 @@ function frameQuantityPricing(array $entries): array
     }
     $shipping = quantityShippingCharge($quantity);
     return [
-        'version' => 'dynamic-size-ladder-2026-10-27',
+        'version' => 'per-item-floor-ladder-2026-12-15',
         'quantity' => $quantity, 'discount' => $discount, 'item_prices' => $prices,
         'regular_total' => round($regular, 2), 'subtotal' => round($bundle, 2),
         'saving' => round($regular - $bundle, 2), 'shipping' => $shipping,

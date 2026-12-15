@@ -74,8 +74,9 @@ class CheckoutSafetyTest extends TestCase
         Schema::table('products', fn (Blueprint $table) => $table->text('frame_config')->nullable());
         Schema::create('sizes', function (Blueprint $table) {
             $table->id(); $table->string('label'); $table->string('frame_type'); $table->decimal('price', 10, 2); $table->integer('status');
+            $table->decimal('minimum_floor_price', 10, 2)->nullable();
         });
-        DB::table('sizes')->insert(['label' => '8x11', 'frame_type' => 'european', 'price' => 559, 'status' => 1]);
+        DB::table('sizes')->insert(['label' => '8x11', 'frame_type' => 'european', 'price' => 559, 'minimum_floor_price' => 530, 'status' => 1]);
         DB::table('products')->where('id', 1)->update([
             'frame_config' => json_encode(['frame_type' => ['type' => 'european'], 'size' => ['frameSizeText' => '8x11']]),
         ]);

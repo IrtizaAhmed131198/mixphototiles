@@ -30,12 +30,14 @@
                             <button class="btn design-btn" type="button" class="btn btn-primary" data-bs-toggle="modal"
                                     data-bs-target="#addSizesModal"> Add New</button>
                         </div>
+                        <p class="text-muted">Set the retail price and minimum discounted price for each size. Excel floors are imported for matching sizes; review the retained limits for other sizes. A floor above retail prevents quantity discounts until corrected.</p>
                         <table id="example" class="table table-striped" style="width:100%">
                             <thead>
                                 <tr>
                                     <th>Id</th>
                                     <th>Label</th>
                                     <th>Price</th>
+                                    <th>Minimum Floor</th>
                                     <th>Frame Type</th>
                                     <th>Image</th>
                                     <th>Width</th>
@@ -80,6 +82,12 @@
                                         @enderror
                                     </div>
                                 </div>
+                                <div class="col-6">
+                                    <div class="form-group label-hover">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="minimum_floor_price" placeholder="Minimum Floor Price" required>
+                                        <small class="text-muted">Lowest discounted price for this size.</small>
+                                    </div>
+                                </div>
                                 <div class="col-12">
                                     <div class="form-group label-hover">
                                         <label for="size_image">Upload Size Image</label>
@@ -109,6 +117,7 @@
                                         <select name="frame_type" class="form-control" required>
                                             <option value="indian">Indian Frames</option>
                                             <option value="european">European Style</option>
+                                            <option value="luxury_tiles">Luxury Tiles</option>
                                         </select>
                                     </div>
                                 </div>
@@ -150,6 +159,12 @@
                             @csrf
                             <div class="row">
                                 <input type="hidden" name="id" id="id">
+                                <div class="col-6">
+                                    <div class="form-group label-hover">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="minimum_floor_price" id="minimum_floor_price" placeholder="Minimum Floor Price" required>
+                                        <small class="text-muted">Lowest discounted price for this size; cannot exceed retail.</small>
+                                    </div>
+                                </div>
                                 <div class="col-6">
                                     <div class="form-group label-hover">
                                         <input type="text" class="form-control" name="label" id="label" placeholder="Label" required>
@@ -196,6 +211,7 @@
                                         <select name="frame_type" id="edit_frame_type" class="form-control" required>
                                             <option value="indian">Indian Frames</option>
                                             <option value="european">European Style</option>
+                                            <option value="luxury_tiles">Luxury Tiles</option>
                                         </select>
                                     </div>
                                 </div>
@@ -237,6 +253,7 @@
                 { data: 'id', name: 'id' },
                 { data: 'label', name: 'label' },
                 { data: 'price', name: 'price' },
+                { data: 'minimum_floor_price', name: 'minimum_floor_price' },
                 { data: 'frame_type', name: 'frame_type' },
                 { data: 'image', name: 'image', orderable: false, searchable: false },
                 { data: 'width', name: 'width' },
@@ -298,6 +315,10 @@
                 },
                 error: function(xhr, status, error) {
                     // Handle AJAX error (if necessary)
+                    if (xhr.status === 422 && xhr.responseJSON?.errors) {
+                        Swal.fire({ icon: 'error', title: 'Please check the values', text: Object.values(xhr.responseJSON.errors).flat().join(' ') });
+                        return;
+                    }
                     Swal.fire({
                         icon: 'error',
                         title: 'Something went wrong',
@@ -325,6 +346,7 @@
                         $('#id').val(response.sizes.id);
                         $('#label').val(response.sizes.label);
                         $('#price').val(response.sizes.price);
+                        $('#minimum_floor_price').val(response.sizes.minimum_floor_price);
                         $('#status').val(response.sizes.status);
                         $('#width').val(response.sizes.width);
                         $('#height').val(response.sizes.height);
@@ -414,6 +436,10 @@
                     }
                 },
                 error: function(xhr, status, error) {
+                    if (xhr.status === 422 && xhr.responseJSON?.errors) {
+                        Swal.fire({ icon: 'error', title: 'Please check the values', text: Object.values(xhr.responseJSON.errors).flat().join(' ') });
+                        return;
+                    }
                     Swal.fire({
                         icon: 'error',
                         title: 'Something went wrong',

@@ -38,7 +38,7 @@ class CheckoutService
             }
             $subtotal += (float) $product->price * $item['quantity'];
             $quantity += (int) $item['quantity'];
-            $pricingEntries[] = ['config' => $product->frame_config, 'quantity' => $item['quantity'], 'fallback' => (float) $product->price];
+            $pricingEntries[] = ['config' => $product->frame_config, 'quantity' => $item['quantity'], 'fallback' => (float) $product->price, 'product' => $product];
         }
         $pricing = frameQuantityPricing($pricingEntries);
         $subtotal = $pricing['subtotal'];

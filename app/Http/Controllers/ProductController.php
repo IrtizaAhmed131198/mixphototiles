@@ -35,6 +35,7 @@ class ProductController extends Controller
             'homepage_position' => ['nullable', 'integer', 'between:1,4', Rule::unique('products', 'homepage_position')],
             'price' => 'required|numeric',
             'indian_price' => 'nullable|numeric|min:0',
+            'minimum_floor_price' => 'nullable|numeric|min:0|lte:price',
             'frame_note' => 'nullable|string|max:255',
             'indian_frame_note' => 'nullable|string|max:255',
             'discount' => 'required|numeric',
@@ -98,6 +99,7 @@ class ProductController extends Controller
             'description' => $request->description,
             'price' => $request->price,
             'indian_price' => $request->indian_price,
+            'minimum_floor_price' => $request->minimum_floor_price,
             'frame_note' => $request->frame_note,
             'indian_frame_note' => $request->indian_frame_note,
             'discount' => $request->discount ?? 0,
@@ -162,6 +164,7 @@ class ProductController extends Controller
             'description' => $product->description,
             'price' => $product->price,
             'indian_price' => $product->indian_price,
+            'minimum_floor_price' => $product->minimum_floor_price,
             'frame_note' => $product->frame_note,
             'indian_frame_note' => $product->indian_frame_note,
             'collection_category' => $product->collection_category ?? 'frames',
@@ -190,6 +193,7 @@ class ProductController extends Controller
             'description' => 'nullable|string',
             'price' => 'required|numeric|min:0',
             'indian_price' => 'nullable|numeric|min:0',
+            'minimum_floor_price' => 'nullable|numeric|min:0|lte:price',
             'frame_note' => 'nullable|string|max:255',
             'indian_frame_note' => 'nullable|string|max:255',
             'discount' => 'nullable|numeric|min:0',
@@ -224,6 +228,7 @@ class ProductController extends Controller
         }
         $product->price = $request->price;
         $product->indian_price = $request->indian_price;
+        $product->minimum_floor_price = $request->minimum_floor_price;
         $product->frame_note = $request->frame_note;
         $product->indian_frame_note = $request->indian_frame_note;
         $product->discount = $request->discount ?? 0;

@@ -161,6 +161,15 @@
 
                                 <div class="col-6">
                                     <div class="form-group label-hover">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="minimum_floor_price" placeholder="Tile Minimum Floor Price" value="{{ old('minimum_floor_price') }}">
+                                        <small class="text-muted">Tiles only: minimum discounted price for this entire product/set. Leave blank to disable quantity discounts.</small>
+                                        @error('minimum_floor_price')
+                                            <span class="text-danger">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+                                </div>
+                                <div class="col-6">
+                                    <div class="form-group label-hover">
                                         <input type="number" class="form-control" name="discount" placeholder="Discount" value="{{ old('discount') }}">
                                         @error('discount')
                                             <span class="text-danger">{{ $message }}</span>
@@ -317,6 +326,15 @@
                                     </div>
                                 </div>
 
+                                <div class="col-6">
+                                    <div class="form-group label-hover">
+                                        <input type="number" step="0.01" min="0" class="form-control" name="minimum_floor_price" placeholder="Tile Minimum Floor Price">
+                                        <small class="text-muted">Tiles only: minimum discounted price for this entire product/set. Leave blank to disable quantity discounts.</small>
+                                        @error('minimum_floor_price')
+                                            <span class="text-danger">{{ $message }}</span>
+                                        @enderror
+                                    </div>
+                                </div>
                                 <div class="col-6">
                                     <div class="form-group label-hover">
                                         <input type="number" class="form-control" name="discount" placeholder="Discount">
@@ -495,6 +513,7 @@
                 $('[name="description"]').text(data.description);
                 $('[name="price"]').val(data.price);
                 $('[name="indian_price"]').val(data.indian_price ?? '');
+                $('[name="minimum_floor_price"]').val(data.minimum_floor_price ?? '');
                 $('[name="frame_note"]').val(data.frame_note || '');
                 $('[name="indian_frame_note"]').val(data.indian_frame_note || '');
                 $('[name="discount"]').val(data.discount);

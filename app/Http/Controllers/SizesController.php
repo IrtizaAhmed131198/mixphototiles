@@ -45,6 +45,9 @@ class SizesController extends Controller
                 return (int) round($row->price);
             })
             ->addColumn('frame_type', function ($row) {
+                if ($row->frame_type === 'luxury_tiles') {
+                    return '<span class="badge bg-primary">Luxury Tiles</span>';
+                }
                 return ($row->frame_type ?? 'european') === 'indian'
                     ? '<span class="badge bg-success">Indian</span>'
                     : '<span class="badge bg-primary">European</span>';
@@ -65,6 +68,8 @@ class SizesController extends Controller
         $validator = Validator::make($request->all(), [
             'label'       => 'required|string|max:255',
             'price'      => 'required|numeric|min:0',
+            'minimum_floor_price' => 'required|numeric|min:0|lte:price',
+            'frame_type' => 'required|in:indian,european,luxury_tiles',
             'status'     => 'required',
             'width' => 'required|string',
             'height' => 'required|string',
@@ -87,6 +92,7 @@ class SizesController extends Controller
         $sizes = new Sizes();
         $sizes->label = $request->label;
         $sizes->price = $request->price;
+        $sizes->minimum_floor_price = $request->minimum_floor_price;
         $sizes->image = $sizeImgFullPath ?? null;
         $sizes->status = $request->status;
         $sizes->frame_type = $request->frame_type ?? 'european';
@@ -113,6 +119,8 @@ class SizesController extends Controller
         $validator = Validator::make($request->all(), [
             'label'       => 'required|string|max:255',
             'price'      => 'required|numeric|min:0',
+            'minimum_floor_price' => 'required|numeric|min:0|lte:price',
+            'frame_type' => 'required|in:indian,european,luxury_tiles',
             'status'     => 'required',
             'width' => 'required|string',
             'height' => 'required|string',
@@ -143,6 +151,7 @@ class SizesController extends Controller
         // Update other fields
         $sizes->label = $request->label;
         $sizes->price = $request->price;
+        $sizes->minimum_floor_price = $request->minimum_floor_price;
         $sizes->status = $request->status;
         if ($request->has('frame_type')) {
             $sizes->frame_type = $request->frame_type;

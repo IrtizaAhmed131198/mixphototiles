@@ -24,7 +24,7 @@ class CollectionCategoryTest extends TestCase
         Schema::create('products', function (Blueprint $table) {
             $table->id();
             $table->timestamps();
-            foreach (['name', 'slug', 'description', 'price', 'indian_price', 'frame_note', 'indian_frame_note', 'discount', 'stock', 'image', 'no_coordinates_image', 'coordinates_image', 'coordinates', 'frame_config', 'status', 'type'] as $column) {
+            foreach (['name', 'slug', 'description', 'price', 'indian_price', 'minimum_floor_price', 'frame_note', 'indian_frame_note', 'discount', 'stock', 'image', 'no_coordinates_image', 'coordinates_image', 'coordinates', 'frame_config', 'status', 'type'] as $column) {
                 $table->text($column)->nullable();
             }
         });
@@ -103,12 +103,13 @@ class CollectionCategoryTest extends TestCase
         $this->post('/frames/'.$product->id, [
             'name' => $product->name, 'slug' => $product->slug, 'price' => 1000,
             'indian_price' => 600, 'frame_note' => 'European note', 'indian_frame_note' => 'Indian note',
-            'discount' => 10, 'status' => 1, 'collection_category' => 'tiles',
+            'discount' => 10, 'status' => 1, 'collection_category' => 'tiles', 'minimum_floor_price' => 384,
         ])->assertSessionHasNoErrors()->assertRedirect();
 
         $this->assertTrue($product->fresh()->isTileCollection());
+        $this->assertEquals(384, $product->fresh()->minimum_floor_price);
         $this->getJson('/frames/'.$product->id.'/edit')->assertOk()->assertJson([
-            'collection_category' => 'tiles', 'indian_price' => '600', 'indian_frame_note' => 'Indian note',
+            'collection_category' => 'tiles', 'indian_price' => '600', 'indian_frame_note' => 'Indian note', 'minimum_floor_price' => '384',
         ]);
     }
 
@@ -126,13 +127,26 @@ class CollectionCategoryTest extends TestCase
     {
         $this->post('/frames/store', [
             'name' => 'New tiles', 'slug' => 'new-tiles', 'price' => 1000,
-            'discount' => 0, 'status' => 1, 'collection_category' => 'tiles', 'homepage_position' => 4,
+            'discount' => 0, 'status' => 1, 'collection_category' => 'tiles', 'homepage_position' => 4, 'minimum_floor_price' => 384,
             'main_image' => UploadedFile::fake()->image('main.jpg'),
             'no_coordinates_image' => UploadedFile::fake()->image('room.jpg'),
             'coordinates_image' => UploadedFile::fake()->image('layout.jpg'),
         ])->assertSessionHasNoErrors()->assertRedirect();
         $this->assertTrue(Product::where('slug', 'new-tiles')->firstOrFail()->isTileCollection());
         $this->assertEquals(4, Product::where('slug', 'new-tiles')->value('homepage_position'));
+        $this->assertEquals(384, Product::where('slug', 'new-tiles')->value('minimum_floor_price'));
+    }
+
+    public function test_tile_floor_cannot_be_negative_or_greater_than_retail(): void
+    {
+        $product = $this->product(['collection_category' => 'tiles', 'minimum_floor_price' => 384]);
+        foreach ([-1, 1001, 'invalid'] as $floor) {
+            $this->postJson('/frames/'.$product->id, [
+                'name' => $product->name, 'slug' => $product->slug, 'price' => 1000,
+                'status' => 1, 'collection_category' => 'tiles', 'minimum_floor_price' => $floor,
+            ])->assertUnprocessable()->assertJsonValidationErrors('minimum_floor_price');
+        }
+        $this->assertEquals(384, $product->fresh()->minimum_floor_price);
     }
 
     public function test_cards_use_european_prices_for_tiles_and_indian_prices_for_frames(): void
@@ -180,7 +194,7 @@ class CollectionCategoryTest extends TestCase
 
     public function test_cart_preserves_tile_category_and_forces_european_configuration(): void
     {
-        $product = $this->product(['collection_category' => 'tiles']);
+        $product = $this->product(['collection_category' => 'tiles', 'minimum_floor_price' => 384]);
         $this->post('/add-to-cart-collection', [
             'product_id' => $product->id, 'slug' => $product->slug, 'name' => $product->name,
             'price' => 900, 'image' => UploadedFile::fake()->create('preview.png', 1, 'image/png'),
@@ -194,6 +208,7 @@ class CollectionCategoryTest extends TestCase
 
         $saved = Product::where('type', 'manual_collection')->firstOrFail();
         $this->assertTrue($saved->isTileCollection());
+        $this->assertEquals(384, $saved->minimum_floor_price);
         $configuration = json_decode($saved->frame_config, true);
         $this->assertSame('european', $configuration['frame_type']['type']);
         $this->assertSame('Black', $configuration['color']['name']);

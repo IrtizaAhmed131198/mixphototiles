@@ -57,17 +57,6 @@ class DesignController extends Controller
             $quantity = 1;
         }
 
-        if ($quantity === 1) {
-            // Single frame — show size price directly, no formula
-            $item_price = $defaultSizePrice;
-        } else {
-            // Multiple frames — run bundle formula with size price as base
-            $subtotal     = $defaultSizePrice * $quantity;
-            $bundleResult = calculateBundlePrice($subtotal, $quantity, $defaultFrameType);
-            $item_price   = $bundleResult['perFrame'];
-        }
-
-        $item_price = round($item_price, 2);
         $entries = $images->map(fn ($image) => ['config' => $image->frame_configuration, 'fallback' => $defaultSizePrice])->all();
         if (!$entries) {
             $entries[] = ['config' => ['frame_type' => $defaultFrameType, 'size' => ['frameSizeText' => $defaultSize?->label]], 'fallback' => $defaultSizePrice];

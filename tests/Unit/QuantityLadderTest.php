@@ -21,13 +21,14 @@ class QuantityLadderTest extends TestCase
         Schema::create('settings', function (Blueprint $table) { $table->string('name'); $table->string('value'); });
         Schema::create('sizes', function (Blueprint $table) {
             $table->id(); $table->string('label'); $table->string('frame_type'); $table->decimal('price', 10, 2); $table->integer('status');
+            $table->decimal('minimum_floor_price', 10, 2)->nullable();
             $table->string('width')->default('300'); $table->string('height')->default('360');
         });
         DB::table('settings')->insert([['name' => 'indian_floor_price', 'value' => '295'], ['name' => 'floor_price', 'value' => '489']]);
         DB::table('sizes')->insert([
-            ['label' => '6" X 8"', 'frame_type' => 'indian', 'price' => 299, 'status' => 1],
-            ['label' => '12x15', 'frame_type' => 'indian', 'price' => 649, 'status' => 1],
-            ['label' => '8x11', 'frame_type' => 'european', 'price' => 559, 'status' => 1],
+            ['label' => '6" X 8"', 'frame_type' => 'indian', 'price' => 299, 'minimum_floor_price' => 295, 'status' => 1],
+            ['label' => '12x15', 'frame_type' => 'indian', 'price' => 649, 'minimum_floor_price' => 640, 'status' => 1],
+            ['label' => '8x11', 'frame_type' => 'european', 'price' => 559, 'minimum_floor_price' => 530, 'status' => 1],
         ]);
     }
     public function test_excel_examples_and_shipping_boundaries(): void
@@ -47,19 +48,55 @@ class QuantityLadderTest extends TestCase
             ['config' => ['frame_type' => 'indian', 'size' => ['frameSizeText' => '6x8']]],
             ['config' => ['frame_type' => 'indian', 'size' => ['frameSizeText' => '12x15']]],
         ]);
-        $this->assertSame([295.0, 636.02], $result['item_prices']);
-        $this->assertSame(1011.02, $result['total']);
+        $this->assertSame([295.0, 640.0], $result['item_prices']);
+        $this->assertSame(1015.0, $result['total']);
     }
 
     public function test_new_size_and_updated_admin_price_are_used_without_code_changes(): void
     {
-        DB::table('sizes')->insert(['label' => '9x13', 'frame_type' => 'indian', 'price' => 500, 'status' => 1]);
+        DB::table('sizes')->insert(['label' => '9x13', 'frame_type' => 'indian', 'price' => 500, 'minimum_floor_price' => 475, 'status' => 1]);
         $entries = [['config' => ['frame_type' => 'indian', 'size' => ['frameSizeText' => '9x13', 'frame_price' => 1]], 'quantity' => 2]];
         $this->assertSame(1060.0, frameQuantityPricing($entries)['total']);
         DB::table('sizes')->where('label', '9x13')->update(['price' => 600]);
         $this->assertSame(1256.0, frameQuantityPricing($entries)['total']);
         DB::table('settings')->where('name', 'indian_floor_price')->update(['value' => 595]);
+        $this->assertSame(1256.0, frameQuantityPricing($entries)['total']);
+        DB::table('sizes')->where('label', '9x13')->update(['minimum_floor_price' => 595]);
         $this->assertSame(1270.0, frameQuantityPricing($entries)['total']);
+    }
+
+    public function test_excel_item_floors_apply_independently_at_maximum_discount(): void
+    {
+        DB::table('sizes')->insert([
+            ['label' => '8x8', 'frame_type' => 'indian', 'price' => 294, 'minimum_floor_price' => 286, 'status' => 1],
+            ['label' => '8x12', 'frame_type' => 'indian', 'price' => 379, 'minimum_floor_price' => 359, 'status' => 1],
+            ['label' => '8x8', 'frame_type' => 'european', 'price' => 399, 'minimum_floor_price' => 374, 'status' => 1],
+        ]);
+        $result = frameQuantityPricing([
+            ['config' => ['frame_type' => 'indian', 'size' => ['frameSizeText' => '8x8']], 'quantity' => 3],
+            ['config' => ['frame_type' => 'indian', 'size' => ['frameSizeText' => '8x12']], 'quantity' => 3],
+            ['config' => ['frame_type' => 'european', 'size' => ['frameSizeText' => '8x8']], 'quantity' => 4],
+        ]);
+        $this->assertSame([286.0, 359.0, 374.0], $result['item_prices']);
+        $this->assertSame(3431.0, $result['total']);
+    }
+
+    public function test_floor_never_raises_retail_and_addons_are_preserved(): void
+    {
+        DB::table('sizes')->where('label', '12x15')->update(['minimum_floor_price' => 659]);
+        $config = ['frame_type' => 'indian', 'size' => ['frameSizeText' => '12x15'],
+            'finish' => ['finish_price' => 20], 'led' => ['price' => 50]];
+        $this->assertSame(719.0, frameQuantityPricing([['config' => $config, 'quantity' => 10]])['item_prices'][0]);
+        $this->assertSame(719.0, frameQuantityPricing([['config' => $config]])['item_prices'][0]);
+    }
+
+    public function test_unconfigured_floor_blocks_quantity_discounts_and_zero_floor_is_valid(): void
+    {
+        DB::table('sizes')->where('label', '12x15')->update(['minimum_floor_price' => null]);
+        $entries = [['config' => ['frame_type' => 'indian', 'size' => ['frameSizeText' => '12x15']], 'quantity' => 10]];
+        $this->assertSame(649.0, frameQuantityPricing($entries)['item_prices'][0]);
+        DB::table('sizes')->where('label', '12x15')->update(['minimum_floor_price' => 0]);
+        $this->assertSame(584.1, frameQuantityPricing($entries)['item_prices'][0]);
     }
 
     public function test_collection_switch_recovers_mismatched_and_legacy_sizes(): void

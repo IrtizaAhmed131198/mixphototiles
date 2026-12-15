@@ -14,6 +14,7 @@ class Sizes extends Model
         'width',
         'height',
         'price',
+        'minimum_floor_price',
         'status',
         'frame_type'
     ];

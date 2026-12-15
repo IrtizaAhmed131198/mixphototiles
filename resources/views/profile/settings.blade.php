@@ -19,6 +19,7 @@
                             @csrf
                             <div class="row">
                                 @foreach ($settings as $val)
+                                    @php($legacyPricing = in_array($val->name, ['floor_price', 'indian_floor_price', 'base_margin', 'd_step', 'd_max']))
                                     <div class="col-6 {{ $val->type == 'file' ? 'mb-4' : '' }}">
                                         <div class="form-group label-hover">
                                             @if($val->type == 'file')
@@ -30,9 +31,12 @@
                                                 <input type="{{ $val->type }}" class="form-control"
                                                        id="{{ $val->name }}" name="{{ $val->name }}"
                                                        value="{{ old($val->name, $val->value) }}"
-                                                       title="{{ $val->description }}">
+                                                       title="{{ $val->description }}" @disabled($legacyPricing)>
                                             @endif
-                                            <label>{{ $val->label }}</label>
+                                            <label>{{ $val->label ?: $val->name }}{{ $legacyPricing ? ' (Legacy)' : '' }}</label>
+                                            @if($legacyPricing)
+                                                <small class="text-muted">Not used by current quantity pricing. Set minimum floors per item under Sizes or tile Collections.</small>
+                                            @endif
                                         </div>
                                     </div>
                                 @endforeach

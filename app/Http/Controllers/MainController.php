@@ -651,6 +651,7 @@ class MainController extends Controller
                     'coordinates' => $exist_prod->coordinates,
                     'frame_config' => $request->input('configuration') ?? '',
                     'collection_category' => $exist_prod->collection_category ?? 'frames',
+                    'minimum_floor_price' => $exist_prod->minimum_floor_price,
                 ]);
 
                 // Delete old product images and collection images associated with this temp product
@@ -677,6 +678,7 @@ class MainController extends Controller
                 'status' => 1,
                 'type' => 'manual_collection',
                 'collection_category' => $exist_prod->collection_category ?? 'frames',
+                'minimum_floor_price' => $exist_prod->minimum_floor_price,
             ]);
         }
 
