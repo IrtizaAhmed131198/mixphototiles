@@ -188,7 +188,46 @@ class ProfileController extends Controller
 
         $custom_color = CustomColor::where('status', 1)->get();
 
-        return view('profile.receipt', compact('order', 'custom_color'));
+        $itemDetails = $order->orderItems->mapWithKeys(function ($item) {
+            // Use the configuration saved with the ordered product, not a later session selection.
+            $config = json_decode($item->product?->frame_config ?? '{}', true);
+            $config = is_array($config) ? $config : [];
+            $selectedText = function (array $paths) use ($config) {
+                foreach ($paths as $path) {
+                    $value = data_get($config, $path);
+                    if (is_string($value) && trim($value) !== '') {
+                        return trim($value);
+                    }
+                }
+
+                return 'Not recorded';
+            };
+
+            $frameType = $selectedText(['frame_type.name', 'frame_type.type', 'frame_type']);
+            $frameType = match (strtolower($frameType)) {
+                'indian' => 'Indian Standard Frames',
+                'european' => 'European Style Frames',
+                default => $frameType,
+            };
+            $design = $selectedText(['design.displayText', 'frame.name']);
+            $design = match (strtolower($design)) {
+                'border' => 'Border',
+                'noborder' => 'No Border',
+                'frameless' => 'Frameless',
+                default => $design,
+            };
+
+            return [$item->id => [
+                'Frame Type' => $frameType,
+                'Selected Color' => $selectedText(['color.color_name', 'color.name']),
+                'Size' => $selectedText(['size.frameSizeText', 'size.label', 'size.name']),
+                'Design / Border' => $design,
+                'Finish' => $selectedText(['finish.frameFinishText', 'finish.name']),
+                'Quantity' => $item->quantity,
+            ]];
+        });
+
+        return view('profile.receipt', compact('order', 'custom_color', 'itemDetails'));
     }
 
     public function deleteOrder($id)

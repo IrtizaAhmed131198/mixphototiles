@@ -224,7 +224,15 @@
                         @endphp
                         <tr>
                             <td>{{ $index + 1 }}</td>
-                            <td>{{ $item->product->name ?? 'N/A' }}</td>
+                            <td>
+                                <div class="fw-semibold mb-2">{{ $item->product->name ?? 'N/A' }}</div>
+                                <dl class="small mb-0">
+                                    @foreach ($itemDetails[$item->id] as $label => $value)
+                                        <dt>{{ $label }}</dt>
+                                        <dd class="mb-1">{{ $value }}</dd>
+                                    @endforeach
+                                </dl>
+                            </td>
                             <td>
                                 <a href="javascript:void(0)" class="btn btn-sm btn-brand-dark"
                                     data-bs-toggle="modal" data-bs-target="#designModal{{ $item->id }}">View Image</a>
